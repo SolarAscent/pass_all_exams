@@ -75,9 +75,11 @@ def import_markitdown():
     except ModuleNotFoundError as exc:
         print(
             "MarkItDown is not installed. Install it with:\n"
-            "  python3 -m pip install 'markitdown[all]'\n"
+            "  python -m pip install -r requirements-markitdown.txt\n"
+            "(on Python 3.14 avoid the [all] extra; it pins youtube-transcript-api~=1.0.0,\n"
+            " which has no 3.14 wheel. The document extras above are sufficient.)\n"
             "or use:\n"
-            "  python3 -m pip install -r requirements-markitdown.txt",
+            "  python -m pip install 'markitdown[pdf,docx,pptx,xlsx,xls]>=0.1.6'",
             file=sys.stderr,
         )
         raise SystemExit(2) from exc
@@ -97,13 +99,17 @@ def build_markdown_header(record: dict) -> str:
 
 
 def convert_one(args, source: str, markitdown) -> dict:
+    # A Windows drive path (C:\... or C:/...) is a local file, not a URI.
+    # urlparse would otherwise read the drive letter as a scheme ("c").
+    is_windows_path = bool(re.match(r"^[A-Za-z]:[\\/]", source))
     parsed = urlparse(source)
-    if parsed.scheme in {"http", "https"} and not args.allow_url:
+    scheme = "" if is_windows_path else parsed.scheme
+    if scheme in {"http", "https"} and not args.allow_url:
         raise ValueError(f"URL input is disabled by default: {source}. Re-run with --allow-url if this is trusted.")
-    if parsed.scheme and parsed.scheme not in {"", "file", "http", "https"}:
-        raise ValueError(f"Unsupported source scheme: {parsed.scheme}")
+    if scheme and scheme not in {"", "file", "http", "https"}:
+        raise ValueError(f"Unsupported source scheme: {scheme}")
 
-    if parsed.scheme in {"http", "https"}:
+    if scheme in {"http", "https"}:
         source_id = source
         digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
         display_name = Path(parsed.path).name or parsed.netloc or "url"

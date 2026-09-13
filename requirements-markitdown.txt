@@ -1,1 +1,1 @@
-markitdown[all]>=0.1.6
+markitdown[pdf,docx,pptx,xlsx,xls]>=0.1.6
